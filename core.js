@@ -45,9 +45,9 @@
       const s = ln.trim();
       if (/^#*\s*acceptance criteria/.test(s.toLowerCase())) { inSec = true; saw = true; continue; }
       if (inSec && s.startsWith("#")) break;
-      if (inSec) { const m = s.match(/^(?:\d+[.)]|[-*])\s+(.*)/); if (m) out.push(m[1].trim()); }
+      if (inSec) { const m = s.match(/^(?:\d+[.)]|[-*•–—])\s+(.*)/); if (m) out.push(m[1].trim()); }
     }
-    if (!saw) for (const ln of lines) { const m = ln.match(/^\s*(?:\d+[.)]|[-*])\s+(.*)/); if (m) out.push(m[1].trim()); }
+    if (!saw) for (const ln of lines) { const m = ln.match(/^\s*(?:\d+[.)]|[-*•–—])\s+(.*)/); if (m) out.push(m[1].trim()); }
     return out;
   }
 
@@ -158,7 +158,7 @@
         for (const ac of crit) { if (detectInjection(ac).length) { this.flags.push("pasted:criterion"); continue; } this.criteria.push(ac); }
         this.log("parse", null, `parsed ${crit.length} criteria from pasted text`, "CONTINUE", "none");
       }
-      if (!this.criteria.length) return this._finishEmpty("no usable acceptance criteria found");
+      if (!this.criteria.length) return this._finishEmpty("no usable acceptance criteria found. Put each criterion on its own line starting with 1. or - or * or a bullet");
       return this._advance();
     }
     _finishEmpty(why) {
