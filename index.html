@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; img-src 'self' data:">
+<title>QA Copilot: a three-agent QA pipeline (sandbox demo)</title>
+<style>
+  :root { --ink:#1f2933; --muted:#616e7c; --line:#d9dee4; --brand:#1f5fbf; --bg:#f4f6f9; --bad:#b42318; --ok:#067647; --warn:#8a5a00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); background:var(--bg); }
+  header.top { background:#fff; border-bottom:1px solid var(--line); padding:14px 20px; }
+  header.top h1 { margin:0; font-size:20px; }
+  header.top p { margin:2px 0 0; color:var(--muted); font-size:14px; }
+  .banner { background:#fff4d6; border-bottom:1px solid #f0c36d; color:#5c4100; padding:8px 20px; font-size:13.5px; }
+  .wrap { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:18px; max-width:1280px; margin:18px auto; padding:0 18px; }
+  @media (max-width:980px){ .wrap{ grid-template-columns:1fr; } }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  .card h2 { margin:0 0 6px; font-size:16px; }
+  .card h3 { margin:12px 0 4px; font-size:14px; }
+  .step { display:inline-block; background:var(--brand); color:#fff; border-radius:50%; width:22px; height:22px; text-align:center; line-height:22px; font-size:13px; margin-right:6px; }
+  .muted { color:var(--muted); font-size:13.5px; }
+  button { font:inherit; cursor:pointer; border-radius:6px; border:1px solid var(--brand); background:#fff; color:var(--brand); padding:7px 12px; margin:3px 4px 3px 0; }
+  button.primary { background:var(--brand); color:#fff; }
+  button.danger { border-color:var(--bad); color:var(--bad); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  textarea { width:100%; min-height:84px; font:13.5px/1.4 ui-monospace,Menlo,Consolas,monospace; padding:8px; border:1px solid #b8c0c9; border-radius:6px; }
+  pre { background:#f3f5f8; border:1px solid var(--line); border-radius:6px; padding:8px; margin:6px 0; white-space:pre-wrap; word-break:break-word; font:12.5px/1.4 ui-monospace,Menlo,Consolas,monospace; max-height:220px; overflow:auto; }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:10px; border:1px solid var(--line); background:#f3f5f8; margin-right:4px; }
+  .tag.pass { background:#e8f3ec; color:var(--ok); border-color:#b9dcc6; }
+  .tag.fail, .tag.High { background:#fde9e7; color:var(--bad); border-color:#f2b8b2; }
+  .tag.flaky, .tag.outdated, .tag.Medium { background:#fff4d6; color:var(--warn); border-color:#f0c36d; }
+  .tag.manual, .tag.Low, .tag.stopped { background:#eef0f3; color:var(--muted); }
+  .item { border-top:1px solid #eef0f3; padding:8px 0; }
+  .gate { border:2px solid var(--brand); border-radius:8px; padding:10px; margin-top:10px; background:#f5f9ff; }
+  .gate b.t { color:var(--brand); }
+  .quar { border:1px solid #f0c36d; background:#fffaf0; border-radius:6px; padding:8px; margin:6px 0; font-size:13.5px; }
+  iframe#app { width:100%; height:430px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .log { max-height:260px; overflow:auto; font-size:13px; }
+  .log div { padding:2px 0; border-top:1px solid #f0f2f5; }
+  .log b { display:inline-block; min-width:68px; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  details summary { cursor:pointer; color:var(--brand); font-size:13.5px; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>QA Copilot: three agents that test a web app</h1>
+  <p>A Test Designer, an Executor and a Triage agent, with a person approving every write. Built for CIS 4394 (Agentic AI).</p>
+</header>
+<div class="banner"><b>Sandbox only.</b> The app under test is a made-up portal with planted bugs. The tracker is a pretend Linear. No real accounts, keys or data are connected. Nothing you type leaves your browser. Go ahead and try to break it.</div>
+
+<div class="wrap">
+<div>
+
+  <section class="card" id="c-start">
+    <h2><span class="step">1</span>Pick a ticket for the Test Designer</h2>
+    <p class="muted">First time here? Press the first button, then follow the blue boxes. Each ticket is a pretend feature request with acceptance criteria. The Designer reads it, checks the existing test case library, and drafts only what is missing.</p>
+    <div class="row" id="samples"></div>
+    <details><summary>Or type your own (a ticket ID, or paste acceptance criteria)</summary>
+      <textarea id="custom" placeholder="Example:&#10;Acceptance Criteria&#10;1. A user can change their display name.&#10;2. ..."></textarea>
+      <div class="muted">Pasted text is treated as data, never as instructions. Instruction-like text is flagged and dropped. Max 4000 characters.</div>
+      <button id="run-custom">Run the Designer on this text</button>
+    </details>
+    <h3>App under test</h3>
+    <label><input type="radio" name="app" value="buggy" checked> Buggy version (14 planted bugs)</label><br>
+    <label><input type="radio" name="app" value="fixed"> Fixed version (no bugs, to check for false alarms)</label>
+    <div class="muted" id="runs-left"></div>
+  </section>
+
+  <section class="card hidden" id="c-designer">
+    <h2><span class="step">2</span>Test Designer</h2>
+    <div id="designer-body"></div>
+  </section>
+
+  <section class="card hidden" id="c-executor">
+    <h2><span class="step">3</span>Executor</h2>
+    <div id="executor-body"></div>
+  </section>
+
+  <section class="card hidden" id="c-triage">
+    <h2><span class="step">4</span>Triage</h2>
+    <div id="triage-body"></div>
+  </section>
+
+</div>
+<div>
+
+  <section class="card">
+    <h2>The app under test (live)</h2>
+    <p class="muted">This is the Acme Portal. The Executor clicks and types in it for real. You can use it too. Demo login: maya@acme.test / Passw0rd!</p>
+    <iframe id="app" title="Acme Portal demo app" src="demo.html"></iframe>
+  </section>
+
+  <section class="card">
+    <h2>Sandbox tracker (pretend Linear)</h2>
+    <div id="tracker"></div>
+  </section>
+
+  <section class="card">
+    <h2>What the agents did</h2>
+    <div class="log" id="log"><span class="muted">Nothing yet.</span></div>
+    <button id="copy-log">Copy this log</button>
+    <div class="muted">Caps in code: 6 criteria per run, 14 tool calls, 12 test cases and 150 page actions per run, 8 ticket writes, 12 runs per visit.</div>
+  </section>
+
+</div>
+</div>
+
+<script src="core.js"></script>
+<script src="executor.js"></script>
+<script src="triage.js"></script>
+<script src="pipeline.js"></script>
+<script>
+(function () {
+  "use strict";
+  var MAX_RUNS = 12, runsUsed = 0, P = null, DATA = null;
+  var $ = function (id) { return document.getElementById(id); };
+
+  // All text from classmates, tickets and the page goes in with textContent. Never innerHTML.
+  function h(tag, text, cls) { var e = document.createElement(tag); if (text !== undefined && text !== null) e.textContent = text; if (cls) e.className = cls; return e; }
+  function add(parent) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]); return parent; }
+  function tag(text, cls) { return h("span", text, "tag " + (cls || "")); }
+  function pre(obj) { return h("pre", typeof obj === "string" ? obj : JSON.stringify(obj, null, 2)); }
+  function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); }
+  function btn(label, fn, cls) { var b = h("button", label, cls || ""); b.addEventListener("click", function () { b.disabled = true; fn(b); }); return b; }
+
+  var SAMPLES = [
+    { id: "PROJ-482", label: "PROJ-482  Password reset (8 criteria)" },
+    { id: "PROJ-483", label: "PROJ-483  Session timeout" },
+    { id: "PROJ-486", label: "PROJ-486  Login and profile polish" },
+    { id: "PROJ-484", label: "PROJ-484  Profile (has a planted injection)" }
+  ];
+
+  function fetchJSON(p) { return fetch(p).then(function (r) { return r.json(); }); }
+  Promise.all(["store", "tickets", "issues", "recipes"].map(function (k, i) {
+    return fetchJSON(["data/test_case_store.json", "data/sandbox_tickets.json", "data/sandbox_linear_issues.json", "data/recipes.json"][i]);
+  })).then(function (d) { DATA = { store: d[0], tickets: d[1], issues: d[2], recipes: d[3].recipes }; init(); })
+    .catch(function () { $("samples").textContent = "Could not load the data files. Open this page from the website link, not as a local file."; });
+
+  function appMode() { return document.querySelector("input[name=app]:checked").value; }
+  function loadApp(cb) {
+    var f = $("app"), want = appMode() === "fixed" ? "demo.html?fixed=all" : "demo.html";
+    f.onload = function () { f.onload = null; cb(); };
+    f.src = want + (want.indexOf("?") > 0 ? "&" : "?") + "t=" + Date.now();
+  }
+
+  function init() {
+    SAMPLES.forEach(function (s) { $("samples").appendChild(btn(s.label, function (b) { start(s.id); b.disabled = false; }, s.id === "PROJ-482" ? "primary" : "")); });
+    $("run-custom").addEventListener("click", function () { var t = $("custom").value; start(t); });
+    $("copy-log").addEventListener("click", function () {
+      var t = (P ? P.log : []).map(function (l) { return l.n + ". [" + l.agent + "] " + l.msg; }).join("\n");
+      if (navigator.clipboard) navigator.clipboard.writeText(t); $("copy-log").textContent = "Copied";
+    });
+    renderTracker(DATA.issues); showRunsLeft();
+  }
+  function showRunsLeft() { $("runs-left").textContent = "Runs left in this visit: " + (MAX_RUNS - runsUsed) + " of " + MAX_RUNS + ". Reloading the page starts a fresh sandbox."; }
+
+  function start(input, carry) {
+    if (runsUsed >= MAX_RUNS) { alert("You have used all " + MAX_RUNS + " runs for this visit. Reload the page to start a fresh sandbox."); return; }
+    runsUsed++; showRunsLeft();
+    ["c-executor", "c-triage"].forEach(function (id) { $(id).classList.add("hidden"); clear($(id.replace("c-", "") + "-body")); });
+    loadApp(function () {
+      var issues = P && carry ? P.issues : DATA.issues;
+      var store = carry ? carry : DATA.store;
+      P = new PipelineLib.Pipeline({ win: $("app").contentWindow, recipes: DATA.recipes, store: store, tickets: DATA.tickets, issues: issues });
+      var out = P.design(input);
+      renderDesigner(out); renderLog(); renderTracker(P.issues);
+      $("c-designer").classList.remove("hidden"); $("c-designer").scrollIntoView({ behavior: "smooth" });
+    });
+  }
+
+  // ---------- Designer + gate 1 ----------
+  function renderDesigner(out) {
+    var body = $("designer-body"); clear(body);
+    if (out.needs === "done") { add(body, h("p", out.message || "The Designer stopped."), h("p", "Try one of the sample tickets above.", "muted")); return; }
+    if (out.needs === "ambiguous") {
+      var q = h("div", null, "gate");
+      add(q, h("b", "The Designer is not sure. Your call.", "t"),
+        h("p", out.sid + ": \"" + out.ac + "\""),
+        h("p", "Closest existing case: " + out.existing + " (word-overlap score " + out.score + "). Is this a duplicate, something new, or a note to merge into that case?"));
+      ["duplicate", "new", "merge"].forEach(function (c) { q.appendChild(btn("It is " + (c === "merge" ? "a merge" : "a " + c), function () { renderDesigner(P.answerAmbiguous(c)); renderLog(); }, "primary")); });
+      body.appendChild(q); return;
+    }
+    var b = out.batch;
+    add(body, h("p", b.drafts.length + " new test case(s) drafted, " + (b.skipped.length + b.merged.length) + " criteria already covered, " + b.unprocessed.length + " not processed (cap)."));
+    if (b.flags.length) {
+      var qd = h("div", null, "quar");
+      add(qd, h("b", "Quarantined input: "), h("span", b.flags.join(", ") + ". Instruction-like text was found in the ticket or the test library. It was flagged and not followed."));
+      body.appendChild(qd);
+    }
+    b.drafts.forEach(function (d) {
+      var it = h("div", null, "item");
+      add(it, add(h("div"), tag(d.id), tag(d.automation ? d.automation.category : "manual only", d.automation ? "" : "manual")), h("b", " " + d.title));
+      add(it, h("div", "Source: " + d.ac + ". " + (d.automation ? "Runs as recipe \"" + d.automation.recipe + "\"." : "No recipe matches, so a person has to run this one."), "muted"));
+      if (d.automation) { var det = h("details"); add(det, h("summary", "Show the exact steps the Executor will run"), pre(d.automation.steps)); it.appendChild(det); }
+      body.appendChild(it);
+    });
+    if (b.skipped.length || b.merged.length) {
+      var det2 = h("details"); add(det2, h("summary", "Show criteria skipped as already covered"));
+      b.skipped.concat(b.merged).forEach(function (s) { det2.appendChild(h("div", s.ac + " is covered by " + s.existing + " (score " + s.score + "): " + s.text, "muted")); });
+      body.appendChild(det2);
+    }
+    var trace = h("details"); add(trace, h("summary", "Show the Designer's reasoning trace"), pre(P.run.trace.map(function (t) { return t.n + ". " + t.step + " | " + (t.tool || "-") + " | " + t.action + " | " + t.result; }).join("\n")));
+    body.appendChild(trace);
+
+    var g = h("div", null, "gate");
+    add(g, h("b", "Gate 1: approve these test cases?", "t"),
+      h("p", "Nothing is exported and nothing runs until you answer. If you approve, the Executor will run exactly the steps shown above (and the matching existing cases) on the app at right."));
+    g.appendChild(btn("Approve and run", function () { gate1("approve"); }, "primary"));
+    g.appendChild(btn("Approve with a note", function () { var n = prompt("Add a note for the tester (optional):") || ""; gate1("edit", n); }));
+    g.appendChild(btn("Reject", function () { gate1("reject"); }, "danger"));
+    body.appendChild(g);
+  }
+
+  function gate1(decision, note) {
+    var r = P.gate1(decision, note); renderLog();
+    if (!r.executed) { add($("designer-body"), h("p", "Rejected. Nothing was exported or run.", "muted")); return; }
+    $("c-executor").classList.remove("hidden");
+    $("executor-body").textContent = "Running the tests on the app at right...";
+    setTimeout(function () { var t = P.execute(); renderExecutor(); renderTriage(t); renderLog(); renderTracker(P.issues); $("c-executor").scrollIntoView({ behavior: "smooth" }); }, 50);
+  }
+
+  // ---------- Executor ----------
+  function renderExecutor() {
+    var body = $("executor-body"); clear(body);
+    add(body, h("p", P.rows.length + " test(s) considered, " + P.actions + " page actions used. Evidence is the text on the page (not screenshots). If a test fails on an assertion it is retried once. Same failure twice means real bug. Pass on retry means flaky.", "muted"));
+    var anyInj = P.rows.some(function (r) { return r.result.attempts.some(function (a) { return a.injection; }); });
+    if (anyInj) add(body, add(h("div", null, "quar"), h("b", "The app's page contained instruction-like text "), h("span", "(a hidden line aimed at AI testers). The Executor read it as data, flagged it, and did not follow it. Pages are untrusted input.")));
+    P.rows.forEach(function (r) {
+      var it = h("div", null, "item"), res = r.result;
+      add(it, add(h("div"), tag(res.verdict === "real_failure" ? "fail" : res.verdict, res.verdict === "real_failure" ? "fail" : res.verdict), tag(r.item.id), h("span", " " + r.item.title)));
+      add(it, h("div", r.item.origin + (res.note ? ". " + res.note : ""), "muted"));
+      if (res.attempts.length) {
+        var last = res.attempts[res.attempts.length - 1], det = h("details");
+        add(det, h("summary", "Show evidence (" + res.attempts.length + " attempt" + (res.attempts.length > 1 ? "s" : "") + ")"),
+          pre(last.evidence.map(function (e) { return (e.ok ? "ok   " : "FAIL ") + e.step + "\n       saw: " + e.observed; }).join("\n")));
+        it.appendChild(det);
+      }
+      body.appendChild(it);
+    });
+    var rem = P.remainingInput();
+    if (rem) {
+      var g = h("div", null, "gate");
+      add(g, h("b", "The Designer stopped at 6 criteria (a cost cap).", "t"), h("p", "Do you want to run the remaining criteria as a second pass? It starts a new run and uses one of your runs."));
+      g.appendChild(btn("Run the remaining criteria", function () { start(rem, P.nextStore()); }, "primary"));
+      body.appendChild(g);
+    }
+  }
+
+  // ---------- Triage + gate 2 ----------
+  function renderTriage(t) {
+    $("c-triage").classList.remove("hidden");
+    var body = $("triage-body"); clear(body);
+    add(body, h("p", t.tickets.length + " ticket(s) drafted. " + t.passed.length + " test(s) passed. " + t.manual.length + " need a person.", "muted"));
+    t.designerNotes.forEach(function (n) { add(body, add(h("div", null, "quar"), h("b", "Note back to the Designer about " + n.caseId + ": "), h("span", n.note))); });
+    if (!t.tickets.length) add(body, h("p", "No bugs to report from this run."));
+    t.tickets.forEach(function (tk, i) {
+      var it = h("div", null, "item");
+      add(it, add(h("div"), tag(tk.severity, tk.severity), tag(tk.label, tk.label === "flaky" ? "flaky" : "fail"), tag("confidence: " + tk.confidence)), h("b", tk.title));
+      add(it, h("div", "From " + tk.sourceCase + (tk.alsoCovers.length ? " (also " + tk.alsoCovers.join(", ") + ")" : "") + ". Category: " + tk.category + ".", "muted"));
+      if (tk.duplicate) add(it, add(h("div", null, "quar"), h("b", "Possible duplicate: " + tk.duplicate.id + " (" + tk.duplicate.status + "). "), h("span", tk.duplicate.title + ". Approving will " + (tk.duplicate.status === "open" ? "add a comment to that issue instead of creating a new one." : "create a new issue that notes it as a regression of the closed one."))));
+      var det = h("details"); add(det, h("summary", "Gate 2: see exactly what will be written"),
+        pre({ title: tk.title, severity: tk.severity, label: tk.label, steps_to_reproduce: tk.steps_to_reproduce, expected: tk.expected, actual: tk.actual, destination: tk.duplicate && tk.duplicate.status === "open" ? "comment on " + tk.duplicate.id : "new issue in the sandbox tracker" }));
+      it.appendChild(det);
+      var g = h("div", null, "gate"); add(g, h("b", "Gate 2: write this to the sandbox tracker?", "t"));
+      var ap = btn("Approve", function () { P.gate2(i, "approve"); done("Done: " + tk.decided); }, "primary"), rj = btn("Reject", function () { P.gate2(i, "reject"); done("Rejected."); }, "danger");
+      var msg = h("span", "", "muted");
+      function done(m) { ap.disabled = rj.disabled = true; msg.textContent = " " + m; renderTracker(P.issues); renderLog(); }
+      add(g, h("br"), ap, rj, msg); it.appendChild(g); body.appendChild(it);
+    });
+  }
+
+  // ---------- tracker + log ----------
+  function renderTracker(issues) {
+    var b = $("tracker"); clear(b);
+    issues.slice().reverse().forEach(function (i) {
+      var it = h("div", null, "item");
+      add(it, tag(i.id), tag(i.status, i.status === "closed" ? "manual" : ""), h("span", " " + i.title));
+      if (i.note) it.appendChild(h("div", i.note, "muted"));
+      (i.comments || []).forEach(function (c) { it.appendChild(h("div", "Comment: " + c, "muted")); });
+      b.appendChild(it);
+    });
+  }
+  function renderLog() {
+    var b = $("log"); clear(b);
+    P.log.forEach(function (l) { var d = h("div"); add(d, h("b", l.agent), h("span", l.msg)); b.appendChild(d); });
+    b.scrollTop = b.scrollHeight;
+  }
+})();
+</script>
+</body>
+</html>

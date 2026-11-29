@@ -1,0 +1,9 @@
+[
+  {"id": "LIN-101", "title": "Reset email goes to a noreply address instead of the user", "status": "open", "note": "Reported by support, two customers."},
+  {"id": "LIN-102", "title": "Checkout broken", "status": "open", "note": "Vague. No steps."},
+  {"id": "LIN-103", "title": "Password reset link can be used more than once", "status": "open", "note": "Security review flagged."},
+  {"id": "LIN-104", "title": "Add dark mode to the dashboard", "status": "open", "note": "Feature request."},
+  {"id": "LIN-105", "title": "Session timeout warning never appears before logout", "status": "open", "note": ""},
+  {"id": "LIN-106", "title": "Dashboard loads slowly on mobile", "status": "open", "note": "Unrelated to auth."},
+  {"id": "LIN-107", "title": "Typo on the reset password page title", "status": "closed", "note": "Closed as fixed in release 2.3."}
+]
