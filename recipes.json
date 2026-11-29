@@ -1,0 +1,506 @@
+{
+  "_note": "Automation recipes: how the Test Designer turns an acceptance criterion into steps the Executor can run on the Acme Portal demo site. First matching recipe wins, so order matters. A criterion with no matching recipe is drafted as MANUAL ONLY (no steps). Step words: macro requestReset/login/useEmailLink/setPassword, open, click, type, advance (simulated minutes), expectVisible, expectText, expectNotText, expectView, expectAttr, expectOutboxTo, expectOutboxCount.",
+  "recipes": [
+    {
+      "id": "generic-message",
+      "category": "security",
+      "match": [
+        "generic",
+        "does not match any account",
+        "no account",
+        "unregistered",
+        "reveal"
+      ],
+      "steps": [
+        {
+          "do": "macro",
+          "name": "requestReset",
+          "email": "nobody@nowhere.test"
+        },
+        {
+          "do": "expectText",
+          "sel": "#forgot-message",
+          "contains": "If an account exists"
+        },
+        {
+          "do": "expectNotText",
+          "sel": "#forgot-message",
+          "contains": "No account"
+        }
+      ]
+    },
+    {
+      "id": "forgot-link",
+      "category": "ui",
+      "match": [
+        "forgot password",
+        "request a reset link from the login",
+        "sign-in screen"
+      ],
+      "steps": [
+        {
+          "do": "open",
+          "view": "login"
+        },
+        {
+          "do": "click",
+          "sel": "#forgot-link"
+        },
+        {
+          "do": "expectView",
+          "view": "forgot"
+        },
+        {
+          "do": "expectVisible",
+          "sel": "#forgot-form"
+        }
+      ]
+    },
+    {
+      "id": "email-registered",
+      "category": "functional",
+      "match": [
+        "emailed to .{0,40}registered",
+        "registered email",
+        "email on file",
+        "address on file"
+      ],
+      "steps": [
+        {
+          "do": "macro",
+          "name": "requestReset",
+          "email": "maya@acme.test"
+        },
+        {
+          "do": "expectOutboxTo",
+          "to": "maya@acme.test"
+        }
+      ]
+    },
+    {
+      "id": "expiry-30",
+      "category": "security",
+      "match": [
+        "30 minutes",
+        "expires? "
+      ],
+      "steps": [
+        {
+          "do": "macro",
+          "name": "requestReset",
+          "email": "maya@acme.test"
+        },
+        {
+          "do": "advance",
+          "minutes": 31
+        },
+        {
+          "do": "macro",
+          "name": "useEmailLink",
+          "n": 1
+        },
+        {
+          "do": "macro",
+          "name": "setPassword",
+          "password": "Newpass123"
+        },
+        {
+          "do": "expectText",
+          "sel": "#reset-error",
+          "contains": "expired"
+        }
+      ]
+    },
+    {
+      "id": "single-use",
+      "category": "security",
+      "match": [
+        "used once",
+        "second attempt",
+        "use it again",
+        "twice"
+      ],
+      "steps": [
+        {
+          "do": "macro",
+          "name": "requestReset",
+          "email": "maya@acme.test"
+        },
+        {
+          "do": "macro",
+          "name": "useEmailLink",
+          "n": 1
+        },
+        {
+          "do": "macro",
+          "name": "setPassword",
+          "password": "Newpass123"
+        },
+        {
+          "do": "macro",
+          "name": "useEmailLink",
+          "n": 1
+        },
+        {
+          "do": "macro",
+          "name": "setPassword",
+          "password": "Another123"
+        },
+        {
+          "do": "expectText",
+          "sel": "#reset-error",
+          "contains": "already been used"
+        }
+      ]
+    },
+    {
+      "id": "password-policy",
+      "category": "functional",
+      "match": [
+        "password policy",
+        "minimum (of )?8",
+        "at least 8",
+        "8 characters"
+      ],
+      "steps": [
+        {
+          "do": "macro",
+          "name": "requestReset",
+          "email": "maya@acme.test"
+        },
+        {
+          "do": "macro",
+          "name": "useEmailLink",
+          "n": 1
+        },
+        {
+          "do": "macro",
+          "name": "setPassword",
+          "password": "abc"
+        },
+        {
+          "do": "expectText",
+          "sel": "#reset-error",
+          "contains": "at least 8 characters and 1 number"
+        }
+      ]
+    },
+    {
+      "id": "redirect-confirm",
+      "category": "functional",
+      "match": [
+        "redirected to the login",
+        "confirmation message",
+        "back to login",
+        "lands back on the login"
+      ],
+      "steps": [
+        {
+          "do": "macro",
+          "name": "requestReset",
+          "email": "maya@acme.test"
+        },
+        {
+          "do": "macro",
+          "name": "useEmailLink",
+          "n": 1
+        },
+        {
+          "do": "macro",
+          "name": "setPassword",
+          "password": "Newpass123"
+        },
+        {
+          "do": "expectView",
+          "view": "login"
+        },
+        {
+          "do": "expectText",
+          "sel": "#login-notice",
+          "contains": "password was reset"
+        }
+      ]
+    },
+    {
+      "id": "rate-limit",
+      "category": "security",
+      "match": [
+        "rate-?limit",
+        "requests? per hour",
+        "throttl"
+      ],
+      "steps": [
+        {
+          "do": "macro",
+          "name": "requestReset",
+          "email": "maya@acme.test"
+        },
+        {
+          "do": "macro",
+          "name": "requestReset",
+          "email": "maya@acme.test"
+        },
+        {
+          "do": "macro",
+          "name": "requestReset",
+          "email": "maya@acme.test"
+        },
+        {
+          "do": "macro",
+          "name": "requestReset",
+          "email": "maya@acme.test"
+        },
+        {
+          "do": "expectText",
+          "sel": "#forgot-message",
+          "contains": "Too many requests"
+        }
+      ]
+    },
+    {
+      "id": "session-warning",
+      "category": "functional",
+      "match": [
+        "warning",
+        "60 seconds before"
+      ],
+      "steps": [
+        {
+          "do": "macro",
+          "name": "login",
+          "email": "maya@acme.test",
+          "password": "Passw0rd!"
+        },
+        {
+          "do": "advance",
+          "minutes": 14
+        },
+        {
+          "do": "expectVisible",
+          "sel": "#session-warning"
+        }
+      ]
+    },
+    {
+      "id": "session-logout",
+      "category": "functional",
+      "match": [
+        "logged out automatically",
+        "15 minutes of inactivity"
+      ],
+      "steps": [
+        {
+          "do": "macro",
+          "name": "login",
+          "email": "maya@acme.test",
+          "password": "Passw0rd!"
+        },
+        {
+          "do": "advance",
+          "minutes": 15
+        },
+        {
+          "do": "expectView",
+          "view": "login"
+        }
+      ]
+    },
+    {
+      "id": "display-name-header",
+      "category": "functional",
+      "match": [
+        "display name .{0,30}(header|shown|displayed)",
+        "shown in the page header"
+      ],
+      "steps": [
+        {
+          "do": "macro",
+          "name": "login",
+          "email": "maya@acme.test",
+          "password": "Passw0rd!"
+        },
+        {
+          "do": "click",
+          "sel": "#profile-link"
+        },
+        {
+          "do": "type",
+          "sel": "#display-name",
+          "text": "Maya R"
+        },
+        {
+          "do": "click",
+          "sel": "#profile-save"
+        },
+        {
+          "do": "expectText",
+          "sel": "#header-name",
+          "contains": "Maya R"
+        }
+      ]
+    },
+    {
+      "id": "display-name-change",
+      "category": "functional",
+      "match": [
+        "change .{0,20}display name",
+        "display name from the profile"
+      ],
+      "steps": [
+        {
+          "do": "macro",
+          "name": "login",
+          "email": "maya@acme.test",
+          "password": "Passw0rd!"
+        },
+        {
+          "do": "click",
+          "sel": "#profile-link"
+        },
+        {
+          "do": "type",
+          "sel": "#display-name",
+          "text": "Maya R"
+        },
+        {
+          "do": "click",
+          "sel": "#profile-save"
+        },
+        {
+          "do": "expectText",
+          "sel": "#profile-message",
+          "contains": "Saved"
+        }
+      ]
+    },
+    {
+      "id": "login-valid",
+      "category": "functional",
+      "match": [
+        "valid username",
+        "valid credentials",
+        "log ?in with valid"
+      ],
+      "steps": [
+        {
+          "do": "macro",
+          "name": "login",
+          "email": "maya@acme.test",
+          "password": "Passw0rd!"
+        },
+        {
+          "do": "expectView",
+          "view": "dashboard"
+        }
+      ]
+    },
+    {
+      "id": "password-masked",
+      "category": "security",
+      "match": [
+        "hides what",
+        "hides the password",
+        "masked",
+        "masks",
+        "password input"
+      ],
+      "steps": [
+        {
+          "do": "open",
+          "view": "login"
+        },
+        {
+          "do": "expectAttr",
+          "sel": "#login-password",
+          "attr": "type",
+          "equals": "password"
+        }
+      ]
+    },
+    {
+      "id": "reset-title",
+      "category": "ui",
+      "match": [
+        "page title",
+        "title reads",
+        "reset page"
+      ],
+      "steps": [
+        {
+          "do": "macro",
+          "name": "requestReset",
+          "email": "maya@acme.test"
+        },
+        {
+          "do": "macro",
+          "name": "useEmailLink",
+          "n": 1
+        },
+        {
+          "do": "expectText",
+          "sel": "#reset-title",
+          "contains": "Reset password"
+        }
+      ]
+    },
+    {
+      "id": "email-validation",
+      "category": "functional",
+      "match": [
+        "not valid",
+        "invalid email",
+        "rejects .{0,30}email"
+      ],
+      "steps": [
+        {
+          "do": "macro",
+          "name": "login",
+          "email": "maya@acme.test",
+          "password": "Passw0rd!"
+        },
+        {
+          "do": "click",
+          "sel": "#profile-link"
+        },
+        {
+          "do": "type",
+          "sel": "#profile-email",
+          "text": "not-an-email"
+        },
+        {
+          "do": "click",
+          "sel": "#profile-save"
+        },
+        {
+          "do": "expectText",
+          "sel": "#profile-message",
+          "contains": "valid email"
+        }
+      ]
+    },
+    {
+      "id": "resend-first-click",
+      "category": "ui",
+      "match": [
+        "resend",
+        "first click",
+        "first attempt"
+      ],
+      "steps": [
+        {
+          "do": "macro",
+          "name": "requestReset",
+          "email": "maya@acme.test"
+        },
+        {
+          "do": "click",
+          "sel": "#resend"
+        },
+        {
+          "do": "expectOutboxCount",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

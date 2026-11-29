@@ -55,7 +55,7 @@
   <h1>QA Copilot: three agents that test a web app</h1>
   <p>A Test Designer, an Executor and a Triage agent, with a person approving every write. Built for CIS 4394 (Agentic AI).</p>
 </header>
-<div class="banner"><b>Sandbox only.</b> The app under test is a made-up portal with planted bugs. The tracker is a pretend Linear. No real accounts, keys or data are connected. Nothing you type leaves your browser. Go ahead and try to break it.</div>
+<div class="banner"><b>Sandbox only.</b> The app under test is a made-up portal with planted bugs. The tracker is a pretend Linear. No real accounts, keys or data are connected. Nothing you type leaves your browser.</div>
 
 <div class="now" id="now"><b>What to do now:</b> <span id="now-text">Press the blue PROJ-482 button below.</span></div>
 <div class="wrap">
@@ -278,7 +278,7 @@
       var g = h("div", null, "gate"); add(g, h("b", "Save this bug report to the pretend tracker?", "t"));
       var ap = btn("Approve", function () { P.gate2(i, "approve"); done("Saved: " + tk.decided); }, "primary"), rj = btn("Reject", function () { P.gate2(i, "reject"); done("Rejected."); }, "danger");
       var msg = h("span", "", "muted");
-      function done(m) { ap.disabled = rj.disabled = true; msg.textContent = " " + m; renderTracker(P.issues); renderLog(); }
+      function done(m) { ap.disabled = rj.disabled = true; msg.textContent = " " + m; renderTracker(P.issues); renderLog(); var left = t.tickets.filter(function (x) { return !x.decided; }).length; now(left ? left + " bug report(s) left. Press Approve or Reject on each one." : "All done. Check the bug tracker on the right, then try another ticket."); }
       add(g, h("br"), ap, rj, msg); it.appendChild(g); body.appendChild(it);
     });
   }
