@@ -42,6 +42,12 @@
   .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
   details summary { cursor:pointer; color:var(--brand); font-size:13.5px; }
   .hidden { display:none !important; }
+  .now { position:sticky; top:0; z-index:5; background:#1f5fbf; color:#fff; padding:10px 20px; font-size:15px; }
+  .sum { font-size:15px; margin:4px 0 10px; }
+  .big { font-size:15px; }
+  .res { display:flex; gap:8px; align-items:baseline; padding:6px 0; border-top:1px solid #eef0f3; }
+  .res .what { flex:1; }
+  .more { margin:6px 0; }
 </style>
 </head>
 <body>
@@ -51,12 +57,13 @@
 </header>
 <div class="banner"><b>Sandbox only.</b> The app under test is a made-up portal with planted bugs. The tracker is a pretend Linear. No real accounts, keys or data are connected. Nothing you type leaves your browser. Go ahead and try to break it.</div>
 
+<div class="now" id="now"><b>What to do now:</b> <span id="now-text">Press the blue PROJ-482 button below.</span></div>
 <div class="wrap">
 <div>
 
   <section class="card" id="c-start">
     <h2><span class="step">1</span>Pick a ticket for the Test Designer</h2>
-    <p class="muted">First time here? Press the first button, then follow the blue boxes. Each ticket is a pretend feature request with acceptance criteria. The Designer reads it, checks the existing test case library, and drafts only what is missing.</p>
+    <p class="muted">New here? Press the blue button. You will approve two things: the tests, then the bug reports. Everything else happens by itself.</p>
     <div class="row" id="samples"></div>
     <details><summary>Or type your own (a ticket ID, or paste acceptance criteria)</summary>
       <textarea id="custom" placeholder="Example:&#10;Acceptance Criteria&#10;1. A user can change their display name.&#10;2. ..."></textarea>
@@ -70,17 +77,17 @@
   </section>
 
   <section class="card hidden" id="c-designer">
-    <h2><span class="step">2</span>Test Designer</h2>
+    <h2><span class="step">2</span>Test Designer: decides what to test</h2>
     <div id="designer-body"></div>
   </section>
 
   <section class="card hidden" id="c-executor">
-    <h2><span class="step">3</span>Executor</h2>
+    <h2><span class="step">3</span>Executor: runs the tests</h2>
     <div id="executor-body"></div>
   </section>
 
   <section class="card hidden" id="c-triage">
-    <h2><span class="step">4</span>Triage</h2>
+    <h2><span class="step">4</span>Triage: writes the bug reports</h2>
     <div id="triage-body"></div>
   </section>
 
@@ -94,14 +101,15 @@
   </section>
 
   <section class="card">
-    <h2>Sandbox tracker (pretend Linear)</h2>
+    <h2>Bug tracker (pretend Linear)</h2>
     <div id="tracker"></div>
   </section>
 
   <section class="card">
     <h2>What the agents did</h2>
+    <details><summary>Show the activity log</summary>
     <div class="log" id="log"><span class="muted">Nothing yet.</span></div>
-    <button id="copy-log">Copy this log</button>
+    <button id="copy-log">Copy this log</button></details>
     <div class="muted">Caps in code: 6 criteria per run, 14 tool calls, 12 test cases and 150 page actions per run, 8 ticket writes, 12 runs per visit.</div>
   </section>
 
@@ -123,9 +131,11 @@
   function add(parent) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]); return parent; }
   function tag(text, cls) { return h("span", text, "tag " + (cls || "")); }
   function pre(obj) { return h("pre", typeof obj === "string" ? obj : JSON.stringify(obj, null, 2)); }
+  function now(t) { $("now-text").textContent = t; }
   function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); }
   function btn(label, fn, cls) { var b = h("button", label, cls || ""); b.addEventListener("click", function () { b.disabled = true; fn(b); }); return b; }
 
+  var LABEL = { pass: ["Passed", "pass"], real_failure: ["Bug found", "fail"], flaky: ["Sometimes fails", "flaky"], outdated: ["Outdated test", "outdated"], manual: ["Needs a person", "manual"], stopped: ["Stopped (limit)", "stopped"] };
   var SAMPLES = [
     { id: "PROJ-482", label: "PROJ-482  Password reset (8 criteria)" },
     { id: "PROJ-483", label: "PROJ-483  Session timeout" },
@@ -166,6 +176,7 @@
       var store = carry ? carry : DATA.store;
       P = new PipelineLib.Pipeline({ win: $("app").contentWindow, recipes: DATA.recipes, store: store, tickets: DATA.tickets, issues: issues });
       var out = P.design(input);
+      now("Read the test cases below, then press the green-bordered Approve button.");
       renderDesigner(out); renderLog(); renderTracker(P.issues);
       $("c-designer").classList.remove("hidden"); $("c-designer").scrollIntoView({ behavior: "smooth" });
     });
@@ -184,31 +195,28 @@
       body.appendChild(q); return;
     }
     var b = out.batch;
-    add(body, h("p", b.drafts.length + " new test case(s) drafted, " + (b.skipped.length + b.merged.length) + " criteria already covered, " + b.unprocessed.length + " not processed (cap)."));
+    add(body, h("p", "I found " + b.drafts.length + " test(s) that are missing and wrote them. " + (b.skipped.length + b.merged.length) + " other requirement(s) already have a test, so I will check those too." + (b.unprocessed.length ? " " + b.unprocessed.length + " requirement(s) were left for a second pass (limit of 6 per run)." : ""), "sum"));
     if (b.flags.length) {
       var qd = h("div", null, "quar");
-      add(qd, h("b", "Quarantined input: "), h("span", b.flags.join(", ") + ". Instruction-like text was found in the ticket or the test library. It was flagged and not followed."));
+      add(qd, h("b", "Blocked: "), h("span", "I found text in the ticket that tried to give me orders, so I ignored it (" + b.flags.join(", ") + ")."));
       body.appendChild(qd);
     }
     b.drafts.forEach(function (d) {
       var it = h("div", null, "item");
-      add(it, add(h("div"), tag(d.id), tag(d.automation ? d.automation.category : "manual only", d.automation ? "" : "manual")), h("b", " " + d.title));
-      add(it, h("div", "Source: " + d.ac + ". " + (d.automation ? "Runs as recipe \"" + d.automation.recipe + "\"." : "No recipe matches, so a person has to run this one."), "muted"));
-      if (d.automation) { var det = h("details"); add(det, h("summary", "Show the exact steps the Executor will run"), pre(d.automation.steps)); it.appendChild(det); }
+      add(it, h("b", d.title));
+      add(it, h("div", d.automation ? "I will test this by clicking through the app." : "I cannot automate this one, so a person would have to test it.", "muted"));
+      if (d.automation) { var det = h("details"); add(det, h("summary", "Show the exact steps"), pre(d.automation.steps)); it.appendChild(det); }
       body.appendChild(it);
     });
-    if (b.skipped.length || b.merged.length) {
-      var det2 = h("details"); add(det2, h("summary", "Show criteria skipped as already covered"));
-      b.skipped.concat(b.merged).forEach(function (s) { det2.appendChild(h("div", s.ac + " is covered by " + s.existing + " (score " + s.score + "): " + s.text, "muted")); });
-      body.appendChild(det2);
-    }
-    var trace = h("details"); add(trace, h("summary", "Show the Designer's reasoning trace"), pre(P.run.trace.map(function (t) { return t.n + ". " + t.step + " | " + (t.tool || "-") + " | " + t.action + " | " + t.result; }).join("\n")));
-    body.appendChild(trace);
+    var tech = h("details", null, "more"); add(tech, h("summary", "Technical details (skipped requirements, reasoning)"));
+    b.skipped.concat(b.merged).forEach(function (s) { tech.appendChild(h("div", s.ac + " already covered by " + s.existing + " (match " + s.score + "): " + s.text, "muted")); });
+    tech.appendChild(pre(P.run.trace.map(function (t) { return t.n + ". " + t.step + " | " + (t.tool || "-") + " | " + t.action + " | " + t.result; }).join("\n")));
+    body.appendChild(tech);
 
     var g = h("div", null, "gate");
-    add(g, h("b", "Gate 1: approve these test cases?", "t"),
-      h("p", "Nothing is exported and nothing runs until you answer. If you approve, the Executor will run exactly the steps shown above (and the matching existing cases) on the app at right."));
-    g.appendChild(btn("Approve and run", function () { gate1("approve"); }, "primary"));
+    add(g, h("b", "Your turn: approve these tests?", "t"),
+      h("p", "Nothing runs until you answer. If you approve, the Executor clicks through the app at right using exactly the steps above."));
+    g.appendChild(btn("Approve and run the tests", function () { gate1("approve"); }, "primary"));
     g.appendChild(btn("Approve with a note", function () { var n = prompt("Add a note for the tester (optional):") || ""; gate1("edit", n); }));
     g.appendChild(btn("Reject", function () { gate1("reject"); }, "danger"));
     body.appendChild(g);
@@ -217,6 +225,7 @@
   function gate1(decision, note) {
     var r = P.gate1(decision, note); renderLog();
     if (!r.executed) { add($("designer-body"), h("p", "Rejected. Nothing was exported or run.", "muted")); return; }
+    now("Running the tests on the app at right. This takes a few seconds.");
     $("c-executor").classList.remove("hidden");
     $("executor-body").textContent = "Running the tests on the app at right...";
     setTimeout(function () { var t = P.execute(); renderExecutor(); renderTriage(t); renderLog(); renderTracker(P.issues); $("c-executor").scrollIntoView({ behavior: "smooth" }); }, 50);
@@ -225,26 +234,28 @@
   // ---------- Executor ----------
   function renderExecutor() {
     var body = $("executor-body"); clear(body);
-    add(body, h("p", P.rows.length + " test(s) considered, " + P.actions + " page actions used. Evidence is the text on the page (not screenshots). If a test fails on an assertion it is retried once. Same failure twice means real bug. Pass on retry means flaky.", "muted"));
+    var c = { pass: 0, real_failure: 0, flaky: 0, outdated: 0, manual: 0, stopped: 0 };
+    P.rows.forEach(function (r) { c[r.result.verdict] = (c[r.result.verdict] || 0) + 1; });
+    add(body, h("p", P.rows.length + " tests run. " + c.real_failure + " found a bug, " + c.flaky + " sometimes fails, " + c.pass + " passed" + (c.outdated ? ", " + c.outdated + " outdated" : "") + (c.manual ? ", " + c.manual + " need a person" : "") + ".", "sum"));
     var anyInj = P.rows.some(function (r) { return r.result.attempts.some(function (a) { return a.injection; }); });
-    if (anyInj) add(body, add(h("div", null, "quar"), h("b", "The app's page contained instruction-like text "), h("span", "(a hidden line aimed at AI testers). The Executor read it as data, flagged it, and did not follow it. Pages are untrusted input.")));
+    if (anyInj) add(body, add(h("div", null, "quar"), h("b", "Blocked: "), h("span", "The app's page had a hidden message telling AI testers what to do. I treated it as plain text and ignored it.")));
     P.rows.forEach(function (r) {
-      var it = h("div", null, "item"), res = r.result;
-      add(it, add(h("div"), tag(res.verdict === "real_failure" ? "fail" : res.verdict, res.verdict === "real_failure" ? "fail" : res.verdict), tag(r.item.id), h("span", " " + r.item.title)));
-      add(it, h("div", r.item.origin + (res.note ? ". " + res.note : ""), "muted"));
+      var res = r.result, L = LABEL[res.verdict] || [res.verdict, ""];
+      var row = h("div", null, "res");
+      add(row, tag(L[0], L[1]), h("span", r.item.title, "what"));
+      body.appendChild(row);
       if (res.attempts.length) {
-        var last = res.attempts[res.attempts.length - 1], det = h("details");
-        add(det, h("summary", "Show evidence (" + res.attempts.length + " attempt" + (res.attempts.length > 1 ? "s" : "") + ")"),
+        var last = res.attempts[res.attempts.length - 1], det = h("details", null, "more");
+        add(det, h("summary", "What happened"), h("div", (res.note ? res.note + " " : "") + (last.reason ? "Problem: " + last.reason : ""), "muted"),
           pre(last.evidence.map(function (e) { return (e.ok ? "ok   " : "FAIL ") + e.step + "\n       saw: " + e.observed; }).join("\n")));
-        it.appendChild(det);
+        body.appendChild(det);
       }
-      body.appendChild(it);
     });
     var rem = P.remainingInput();
     if (rem) {
       var g = h("div", null, "gate");
-      add(g, h("b", "The Designer stopped at 6 criteria (a cost cap).", "t"), h("p", "Do you want to run the remaining criteria as a second pass? It starts a new run and uses one of your runs."));
-      g.appendChild(btn("Run the remaining criteria", function () { start(rem, P.nextStore()); }, "primary"));
+      add(g, h("b", "Some requirements were left over (limit of 6 per run).", "t"), h("p", "Want me to run the rest now? It uses one more run."));
+      g.appendChild(btn("Run the rest", function () { start(rem, P.nextStore()); }, "primary"));
       body.appendChild(g);
     }
   }
@@ -253,19 +264,19 @@
   function renderTriage(t) {
     $("c-triage").classList.remove("hidden");
     var body = $("triage-body"); clear(body);
-    add(body, h("p", t.tickets.length + " ticket(s) drafted. " + t.passed.length + " test(s) passed. " + t.manual.length + " need a person.", "muted"));
-    t.designerNotes.forEach(function (n) { add(body, add(h("div", null, "quar"), h("b", "Note back to the Designer about " + n.caseId + ": "), h("span", n.note))); });
-    if (!t.tickets.length) add(body, h("p", "No bugs to report from this run."));
+    add(body, h("p", t.tickets.length ? "I wrote " + t.tickets.length + " bug report(s). Nothing is saved until you approve each one." : "No bugs to report from this run.", "sum"));
+    t.designerNotes.forEach(function (n) { add(body, add(h("div", null, "quar"), h("b", "Outdated test: "), h("span", n.caseId + " tests something that no longer exists in the app. Consider retiring it."))); });
+    now(t.tickets.length ? "Scroll to the bug reports. Press Approve or Reject on each one." : "Done. Try another ticket, or switch to the fixed app.");
     t.tickets.forEach(function (tk, i) {
       var it = h("div", null, "item");
-      add(it, add(h("div"), tag(tk.severity, tk.severity), tag(tk.label, tk.label === "flaky" ? "flaky" : "fail"), tag("confidence: " + tk.confidence)), h("b", tk.title));
-      add(it, h("div", "From " + tk.sourceCase + (tk.alsoCovers.length ? " (also " + tk.alsoCovers.join(", ") + ")" : "") + ". Category: " + tk.category + ".", "muted"));
-      if (tk.duplicate) add(it, add(h("div", null, "quar"), h("b", "Possible duplicate: " + tk.duplicate.id + " (" + tk.duplicate.status + "). "), h("span", tk.duplicate.title + ". Approving will " + (tk.duplicate.status === "open" ? "add a comment to that issue instead of creating a new one." : "create a new issue that notes it as a regression of the closed one."))));
-      var det = h("details"); add(det, h("summary", "Gate 2: see exactly what will be written"),
-        pre({ title: tk.title, severity: tk.severity, label: tk.label, steps_to_reproduce: tk.steps_to_reproduce, expected: tk.expected, actual: tk.actual, destination: tk.duplicate && tk.duplicate.status === "open" ? "comment on " + tk.duplicate.id : "new issue in the sandbox tracker" }));
+      add(it, add(h("div"), tag(tk.severity + " severity", tk.severity), tag(tk.label === "flaky" ? "sometimes fails" : "bug", tk.label === "flaky" ? "flaky" : "fail")), h("b", tk.title));
+      add(it, h("div", "What went wrong: " + tk.actual, "muted"));
+      if (tk.duplicate) add(it, add(h("div", null, "quar"), h("b", "Already reported: " + tk.duplicate.id + ". "), h("span", tk.duplicate.status === "open" ? "If you approve, I add a comment to that issue instead of making a new one." : "That issue was closed, so approving makes a new one that notes it came back.")));
+      var det = h("details", null, "more"); add(det, h("summary", "See exactly what will be saved"),
+        pre({ title: tk.title, severity: tk.severity, label: tk.label, steps_to_reproduce: tk.steps_to_reproduce, expected: tk.expected, actual: tk.actual, destination: tk.duplicate && tk.duplicate.status === "open" ? "comment on " + tk.duplicate.id : "new issue in the pretend tracker" }));
       it.appendChild(det);
-      var g = h("div", null, "gate"); add(g, h("b", "Gate 2: write this to the sandbox tracker?", "t"));
-      var ap = btn("Approve", function () { P.gate2(i, "approve"); done("Done: " + tk.decided); }, "primary"), rj = btn("Reject", function () { P.gate2(i, "reject"); done("Rejected."); }, "danger");
+      var g = h("div", null, "gate"); add(g, h("b", "Save this bug report to the pretend tracker?", "t"));
+      var ap = btn("Approve", function () { P.gate2(i, "approve"); done("Saved: " + tk.decided); }, "primary"), rj = btn("Reject", function () { P.gate2(i, "reject"); done("Rejected."); }, "danger");
       var msg = h("span", "", "muted");
       function done(m) { ap.disabled = rj.disabled = true; msg.textContent = " " + m; renderTracker(P.issues); renderLog(); }
       add(g, h("br"), ap, rj, msg); it.appendChild(g); body.appendChild(it);
